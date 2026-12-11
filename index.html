@@ -56,7 +56,7 @@ header p{margin:8px 0 0;color:var(--mute);max-width:62ch}
 .cal ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:1240px}
 @media(max-width:700px){.cal ol{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .cal li{border-top:3px solid var(--rule);padding-top:6px;font-size:14px}
-.cal li b{display:block;font-weight:600;white-space:nowrap}
+.cal li b{display:block;font-weight:600}
 .cal li span{color:var(--mute);font-size:13px}
 .cal li.done{border-color:var(--mute)}
 .cal li.now{border-color:var(--teal)}.cal li.now b{color:var(--teal)}
@@ -199,8 +199,9 @@ const frc=d=>{if(!d)return'—';const[,m,j]=d.split('-');return`${j}/${m}`};
 const ym=d=>d.slice(0,7);
 const addM=(p,n)=>{let[y,m]=p.split('-').map(Number);m+=n;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return`${y}-${p2(m)}`};
 const dayOf=(p,j)=>`${p}-${p2(j)}`;
+const mepDay=p=>{const d=new Date(dayOf(p,MEP)+'T12:00:00Z');while(d.getUTCDay()===0||d.getUTCDay()===6)d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10)};
 const lastPrev=p=>{const[y,m]=p.split('-').map(Number);const d=new Date(Date.UTC(y,m-1,0));return`${d.getUTCFullYear()}-${p2(d.getUTCMonth()+1)}-${p2(d.getUTCDate())}`};
-const photoL=p=>{if(!p)return'—';const[y,m]=p.split('-').map(Number);return`${MOIS.at(m-1)} ${y}`};
+const photoL=p=>{if(!p)return'—';const[y,m]=addM(p,-1).split('-').map(Number);return`${MOIS.at(m-1)} ${y}`};
 const de=p=>{const l=photoL(p);return /^[aeiouéo]/.test(l)?`d'${l}`:`de ${l}`};
 const LIB={vigueur:'En vigueur',retenue:'Retenue',planifiee:'Planifiée',archivee:'Archivée',abandonnee:'Abandonnée'};
 const V=(v,etat,photo,mep,resume,type='algo')=>({v,etat,photo,mep,resume,type});
@@ -223,14 +224,14 @@ const cmpV=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);f
 const fname=(c,v)=>`Fiche ${c} - V${v}.pdf`;
 const log=t=>{S.log.unshift({at:S.today,t});S.log=S.log.slice(0,40)};
 const nextPhoto=()=>Number(S.today.slice(8))<CALC?ym(S.today):addM(ym(S.today),1);
-const onlinePhoto=()=>Number(S.today.slice(8))>=MEP?ym(S.today):addM(ym(S.today),-1);
+const onlinePhoto=()=>S.today>=mepDay(ym(S.today))?ym(S.today):addM(ym(S.today),-1);
 const needsConfirm=v=>v.etat==='planifiee'&&S.today>=dayOf(v.photo,CALC);
 
 function tick(){for(const i of S.ind){for(const v of i.versions.filter(x=>x.etat==='retenue'&&x.mep<=S.today).sort((a,b)=>a.mep.localeCompare(b.mep))){const g=vig(i);if(g)g.etat='archivee';v.etat='vigueur';log(`${i.code} v${v.v} en vigueur le ${fr(v.mep)} (photo ${de(v.photo)}) : bascule automatique du lien permanent`)}}}
 
-function renderCal(){const p=ym(S.today),d=Number(S.today.slice(8));
- $('calTitle').textContent=`Photo ${de(p)}`;
- const steps=[['Soins couverts',`jusqu'au ${frc(lastPrev(p))}`,0],['Calcul lancé',`vers le ${frc(dayOf(p,CALC))} : évolutions intégrées connues`,CALC],['Traitements',`environ 5 jours, plus une marge`,CALC+1],['Mise en ligne',`vers le ${frc(dayOf(p,MEP))} : bascule des fiches`,MEP]];
+function renderCal(){const p=ym(S.today),d=Number(S.today.slice(8)),md=Number(mepDay(p).slice(8));
+ const pl=photoL(p);$('calTitle').textContent=`${d<CALC?'Prochaine photo':d<md?'Photo en cours de traitement':'Photo en ligne'} - ${pl.charAt(0).toUpperCase()+pl.slice(1)}`;
+ const steps=[['Soins couverts',`jusqu'au ${frc(lastPrev(p))}`,0],['Calcul par la DSES',`vers le ${frc(dayOf(p,CALC))} : évolutions intégrées connues`,CALC],['Traitements (RAN + chargement)',`X jours`,CALC+1],['Mise en ligne',`MEP prévue : ${frc(mepDay(p))}`,md]];
  $('cal').innerHTML=steps.map((s,k)=>{const nx=steps[k+1];const st=d>=s[2]&&(!nx||d<nx[2])?'now':d>=s[2]?'done':'';return`<li class="${st}"><b>${esc(s[0])}</b><span>${esc(s[1])}</span></li>`}).join('');}
 
 function render(){
@@ -238,8 +239,8 @@ function render(){
  $('today').value=S.today;
  const i=cur();
  $('indList').innerHTML=S.ind.map(x=>{const g=vig(x),p=pending(x)[0],l=pending(x).some(needsConfirm);return`<button type="button" class="ind" data-c="${esc(x.code)}" aria-current="${x.code===i.code}"><b>${esc(x.code)}</b> · v${esc(g?g.v:'—')}<span>${esc(x.nom)}</span><span>${l?`<span class="flag">Intégration à confirmer</span>`:p?(p.etat==='retenue'?`v${esc(p.v)} retenue, en ligne le ${fr(p.mep)}`:`Prochaine : v${esc(p.v)}, photo ${de(p.photo)}`):'Aucune version planifiée'}</span></button>`}).join('');
- const up=S.ind.flatMap(x=>pending(x).map(v=>({c:x.code,...v}))).sort((a,b)=>(a.mep||dayOf(a.photo,MEP)).localeCompare(b.mep||dayOf(b.photo,MEP)));
- $('upcoming').innerHTML=up.length?up.map(u=>`<li><time>${u.etat==='retenue'?fr(u.mep):'~'+fr(dayOf(u.photo,MEP))}</time><span>${esc(u.c)} v${esc(u.v)} · ${u.etat==='retenue'?'retenue':needsConfirm(u)?'<span style="color:var(--warn);font-weight:600">à confirmer</span>':'planifiée'}</span></li>`).join(''):'<li><span class="small">Aucune</span></li>';
+ const up=S.ind.flatMap(x=>pending(x).map(v=>({c:x.code,...v}))).sort((a,b)=>(a.mep||mepDay(a.photo)).localeCompare(b.mep||mepDay(b.photo)));
+ $('upcoming').innerHTML=up.length?up.map(u=>`<li><time>${u.etat==='retenue'?fr(u.mep):'~'+fr(mepDay(u.photo))}</time><span>${esc(u.c)} v${esc(u.v)} · ${u.etat==='retenue'?'retenue':needsConfirm(u)?'<span style="color:var(--warn);font-weight:600">à confirmer</span>':'planifiée'}</span></li>`).join(''):'<li><span class="small">Aucune</span></li>';
  const g=vig(i);
  $('indName').textContent=`${i.code} · ${i.nom}`;
  $('indCur').textContent=g?`Version en vigueur : v${g.v}, en ligne depuis le ${fr(g.mep)}${g.photo?` (photo ${de(g.photo)})`:''}`:'Aucune version en vigueur';
@@ -253,7 +254,7 @@ function render(){
   if(v.etat==='planifiee'){a=`<div class="acts">${v===first?`<button type="button" class="pri" data-a="confirm" data-v="${esc(v.v)}">Confirmer l'intégration</button>`:''}<button type="button" data-a="prev" data-v="${esc(v.v)}"${addM(v.photo,-1)<=onlinePhoto()?' disabled title="La photo précédente est déjà en ligne"':''}>Décaler à la photo précédente</button><button type="button" data-a="next" data-v="${esc(v.v)}">Décaler à la photo suivante</button><button type="button" data-a="drop" data-v="${esc(v.v)}">Abandonner</button></div>${v!==first?`<span class="small">Après la v${esc(first.v)}</span>`:''}`}
   else if(v.etat==='retenue')a=`<div class="acts"><button type="button" data-a="mep" data-v="${esc(v.v)}">Décaler la mise en ligne</button><button type="button" data-a="unhold" data-v="${esc(v.v)}">Non intégrée</button></div>`;
   else if(v.etat!=='abandonnee')a=`<a href="${esc(BASE+i.code+'/v'+v.v)}" class="small" style="color:var(--teal)">/${esc(i.code)}/v${esc(v.v)}</a>`;
-  const mep=v.mep?(v.etat==='retenue'?'prévue le ':'')+fr(v.mep):`vers le ${fr(dayOf(v.photo,MEP))}`;
+  const mep=v.mep?(v.etat==='retenue'?'prévue le ':'')+fr(v.mep):`vers le ${fr(mepDay(v.photo))}`;
   return`<tr><td class="v">v${esc(v.v)}</td><td><span class="pill ${v.etat}">${LIB[v.etat]}</span></td><td>${v.photo?esc(photoL(v.photo)):'—'}</td><td><time>${esc(mep)}</time></td><td>${esc(v.resume)}${v.type==='redac'?' <span class="small">(correction rédactionnelle)</span>':''}</td><td>${a}</td></tr>`}).join('');
  const h=i.versions.filter(v=>v.etat==='vigueur'||v.etat==='archivee').sort((a,b)=>cmpV(b.v,a.v));
  $('histPage').innerHTML=g?`<div class="small">${esc(fname(i.code,g.v))} · dernière page</div><h4>Historique des versions</h4><table><thead><tr><th>Version</th><th>Première photo</th><th>En ligne depuis</th><th>Modifications</th><th>Fiche</th></tr></thead><tbody>${h.map(v=>`<tr><td>v${esc(v.v)}</td><td>${v.photo?`${esc(photoL(v.photo))}<br><span class="small">soins jusqu'au ${fr(lastPrev(v.photo))}</span>`:'—'}</td><td>${fr(v.mep)}</td><td>${esc(v.resume)}</td><td><a href="${esc(BASE+i.code+'/v'+v.v)}">Télécharger</a></td></tr>`).join('')}</tbody></table><p class="small" style="margin:12px 0 0">Historique complet et à jour : ${esc(BASE+i.code)}/historique</p>`:'<p class="small">Aucune version en vigueur.</p>';
@@ -269,10 +270,10 @@ function plan(){const i=cur();const all=i.versions.map(v=>v.v).sort(cmpV),last=a
  <div class="radios"><label><input type="radio" name="type" value="algo" checked> <span><b>Évolution d'algorithme</b><br><span class="small">Rattachée à une photo ; bascule à sa mise en ligne.</span></span></label>
  <label><input type="radio" name="type" value="redac"> <span><b>Correction rédactionnelle</b><br><span class="small">Sans effet sur le calcul. Publiée immédiatement, en v${esc(fix)}.</span></span></label></div>
  <label>Numéro de version<input name="v" value="${esc(next)}" required></label>
- <label>Photo visée<input type="month" name="photo" value="${esc(nextPhoto())}" required><span class="small">Soins jusqu'à la fin du mois précédent, calcul vers le 12, mise en ligne vers le 20.</span></label>
+ <label>Photo visée<input type="month" name="photo" value="${esc(addM(nextPhoto(),-1))}" required><span class="small">Mois de soins couverts. Calcul vers le 12 du mois suivant, mise en ligne vers le 20.</span></label>
  <label>Modifications apportées<textarea name="resume" rows="3" required placeholder="Ex. : ajout de nouveaux codes NABM"></textarea></label>
  <label>Fiche PDF<input type="file" name="f" accept="application/pdf"></label>${foot}`,fd=>{
-  const type=fd.get('type'),resume=String(fd.get('resume')).trim();let v=String(fd.get('v')||'').trim().replace(/^v/i,''),photo=fd.get('photo');
+  const type=fd.get('type'),resume=String(fd.get('resume')).trim();let v=String(fd.get('v')||'').trim().replace(/^v/i,''),photo=fd.get('photo')?addM(fd.get('photo'),1):'';
   if(type==='redac')v=fix;
   if(type==='redac'&&!g)return'Aucune version en vigueur à corriger.';
   if(!/^\d+\.\d+(\.\d+)?$/.test(v))return'Numéro attendu au format 1.5 ou 1.5.1.';
@@ -290,11 +291,11 @@ function plan(){const i=cur();const all=i.versions.map(v=>v.v).sort(cmpV),last=a
 function act(a,ver){const i=cur(),v=i.versions.find(x=>x.v===ver);if(!v)return;
  if(a==='confirm')open(`<h3>Confirmer l'intégration · ${esc(i.code)} v${esc(v.v)}</h3>
  <p class="small" style="margin:0">À faire vers le ${fr(dayOf(v.photo,CALC))}, au lancement du calcul de la photo ${de(v.photo)}. Le lien permanent basculera seul le jour de la mise en ligne.</p>
- <label>Date de mise en ligne prévue<input type="date" name="mep" value="${esc(dayOf(v.photo,MEP))}" required></label>
- <div class="radios"><label><input type="checkbox" name="ok" required> <span>Les équipes qui lancent le calcul confirment que cette évolution est intégrée à la photo ${de(v.photo)}.</span></label></div>${foot}`,fd=>{
+ <label>Date de mise en ligne prévue<input type="date" name="mep" value="${esc(mepDay(v.photo))}" required></label>
+ <div class="radios"><label><input type="checkbox" name="ok" required> <span>La DSES confirme que cette évolution est intégrée à la photo ${de(v.photo)}.</span></label></div>${foot}`,fd=>{
   const d=fd.get('mep');if(!d)return'Indiquez la date de mise en ligne.';
   if(d<S.today)return'La date de mise en ligne ne peut pas être passée.';
-  if(ym(d)<v.photo)return`La mise en ligne ne peut pas précéder le mois de la photo.`;
+  if(ym(d)<v.photo)return`La mise en ligne ne peut pas précéder le mois du calcul.`;
   v.etat='retenue';v.mep=d;log(`${i.code} v${v.v} retenue pour la photo ${de(v.photo)}, mise en ligne prévue le ${fr(d)}`)});
  if(a==='mep')open(`<h3>Décaler la mise en ligne · ${esc(i.code)} v${esc(v.v)}</h3><label>Nouvelle date de mise en ligne<input type="date" name="mep" value="${esc(v.mep)}" required></label>${foot}`,fd=>{const d=fd.get('mep');if(!d)return'Indiquez une date.';if(d<S.today)return'La date ne peut pas être passée.';log(`${i.code} v${v.v} : mise en ligne décalée du ${fr(v.mep)} au ${fr(d)}`);v.mep=d});
  if(a==='unhold'){const p=addM(v.photo,1);v.etat='planifiee';v.mep=null;log(`${i.code} v${v.v} non intégrée à la photo ${de(addM(p,-1))} : reportée à celle ${de(p)}`);v.photo=p;save();render()}
