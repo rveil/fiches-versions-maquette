@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Versions des fiches Suivi prévention</title>
+<meta name="claude:search" content="Maquette d'un orchestrateur de versions de fiches techniques d'indicateurs, calé sur un calendrier mensuel de calcul et de mise en ligne. On planifie la photo visée, on confirme l'intégration au calcul, et le lien permanent bascule à la mise en ligne. Sobre, typographie de bulletin, frise des versions et historique généré.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: bulletin administratif, calme, précis
+   IDEA: un registre des versions, comme un journal officiel tenu à jour
+   PICTURE: la frise des versions de l'indicateur, avec la version en vigueur marquée
+   COLOUR and TYPE: blanc, encre, sarcelle profonde ; Libre Caslon + Inter
+   LAYOUT: liste des indicateurs à gauche, registre de l'indicateur à droite */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e7ecec);--mute:light-dark(#5b636b,#9aa7aa);--rule:light-dark(#dfe3e6,#263236);--teal:light-dark(#0b5d63,#5fc1c8);--tint:light-dark(#e8f2f2,#13292b);--warn:light-dark(#9a5b00,#f0b45a);--warnbg:light-dark(#fdf3e3,#2b2112);--panel:light-dark(#f6f8f8,#111c1e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.1;text-wrap:balance;margin:0}
+button,input,textarea,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--rule);background:var(--bg)}
+button.pri{background:var(--teal);border-color:var(--teal);color:light-dark(#fff,#0d1416);font-weight:600}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+input,textarea,select{width:100%;padding:10px 12px;border:1px solid var(--rule);border-radius:6px;background:var(--bg)}
+code{font-size:14px;overflow-wrap:anywhere}
+.small{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:28px max(5vw,16px) 20px;border-bottom:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(28px,4vw,40px)}
+header p{margin:8px 0 0;color:var(--mute);max-width:62ch}
+.today{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.today label{font-size:13px;color:var(--mute);display:block}
+.today input{width:170px}
+</style>
+<header>
+  <div>
+    <h1>Versions des fiches techniques</h1>
+    <p>Un lien permanent par indicateur, qui sert la fiche correspondant à la photo en ligne. La MOA planifie la photo visée, confirme l'intégration au calcul vers le 12, et la bascule se fait seule à la mise en ligne vers le 20.</p>
+    <p class="small">Maquette. Indicateurs réels, historiques de versions et adresses fictifs.</p>
+  </div>
+  <div class="today">
+    <div><label for="today">Date du jour simulée</label><input type="date" id="today"></div>
+    <button id="reset" type="button">Réinitialiser</button>
+  </div>
+</header>
+
+<style>
+.cal{border-bottom:1px solid var(--rule);padding:14px max(5vw,16px);background:var(--panel)}
+.cal h2{font-size:17px;margin:0 0 10px}
+.cal ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:1240px}
+@media(max-width:700px){.cal ol{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.cal li{border-top:3px solid var(--rule);padding-top:6px;font-size:14px}
+.cal li b{display:block;font-weight:600;white-space:nowrap}
+.cal li span{color:var(--mute);font-size:13px}
+.cal li.done{border-color:var(--mute)}
+.cal li.now{border-color:var(--teal)}.cal li.now b{color:var(--teal)}
+</style>
+<section class="cal" aria-label="Calendrier de la photo du mois"><h2 id="calTitle"></h2><ol id="cal"></ol></section>
+
+<style>
+.wrap{display:grid;grid-template-columns:280px minmax(0,1fr);max-width:1240px;margin:0 auto}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+nav{border-right:1px solid var(--rule);padding:16px}
+@media(max-width:860px){nav{border-right:0;border-bottom:1px solid var(--rule)}}
+nav h2{font-size:18px;margin:8px 8px 12px}
+.ind{display:block;width:100%;text-align:left;border:0;border-radius:6px;padding:10px 12px;background:none;margin-bottom:2px}
+.ind[aria-current=true]{background:var(--tint)}
+.ind b{font-weight:600}.ind span{display:block;font-size:13px;color:var(--mute)}
+.ind .flag{color:var(--warn);font-weight:600}
+.up{margin-top:24px;border-top:1px solid var(--rule);padding:16px 8px 0}
+.up h3{font-size:16px;margin-bottom:8px}
+.up ol{list-style:none;padding:0;margin:0}
+.up li{display:grid;grid-template-columns:86px 1fr;gap:8px;font-size:14px;padding:6px 0;border-bottom:1px solid var(--rule)}
+.up time{color:var(--mute);white-space:nowrap}
+</style>
+<div class="wrap">
+<nav aria-label="Indicateurs">
+  <h2>Indicateurs</h2>
+  <div id="indList"></div>
+  <div class="up">
+    <h3>Prochaines bascules, tous indicateurs</h3>
+    <ol id="upcoming"></ol>
+    <p class="small">Les mises en production ne sont pas synchronisées : chaque indicateur suit sa propre numérotation.</p>
+  </div>
+</nav>
+
+<style>
+main{padding:24px clamp(16px,3vw,40px) 48px}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:start}
+.top h2{font-size:clamp(26px,3vw,34px)}
+.top .cur{color:var(--mute);margin-top:6px}
+.link{margin:20px 0 8px;padding:16px;border:1px solid var(--rule);border-radius:8px;background:var(--panel)}
+.link .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.link code{flex:1 1 260px;font-size:15px}
+.alert{margin:16px 0;padding:12px 16px;border-radius:8px;background:var(--warnbg);color:var(--ink);border-left:3px solid var(--warn)}
+.frise{margin:28px 0 8px;overflow-x:auto;padding-bottom:8px}
+.frise ol{list-style:none;margin:0;padding:0;display:flex;gap:0;min-width:max-content}
+.frise li{width:150px;position:relative;padding-top:30px}
+.frise li::before{content:"";position:absolute;top:11px;left:0;right:0;border-top:2px solid var(--rule)}
+.frise li.planifiee::before{border-top-style:dashed}
+.frise .dot{position:absolute;top:4px;left:0;width:16px;height:16px;border-radius:50%;background:var(--bg);border:2px solid var(--mute)}
+.frise .vigueur .dot{background:var(--teal);border-color:var(--teal);width:20px;height:20px;top:2px}
+.frise .planifiee .dot{border-style:dashed;border-color:var(--teal)}
+.frise .retenue .dot{border-color:var(--teal);background:var(--tint)}
+.frise li.retenue::before{border-top-style:dashed}
+.frise b{font-family:"Libre Caslon Text",Georgia,serif;font-size:20px;font-weight:400}
+.frise .st{display:block;font-size:13px;color:var(--mute)}
+.frise .vigueur .st{color:var(--teal);font-weight:600}
+.frise time{display:block;font-size:13px;white-space:nowrap}
+</style>
+<main>
+  <div class="top">
+    <div><h2 id="indName"></h2><div class="cur" id="indCur"></div></div>
+    <button class="pri" id="planBtn" type="button">Planifier une version</button>
+  </div>
+  <div class="link">
+    <div class="small">Lien permanent à intégrer dans amelipro, le back-office et ameli.fr</div>
+    <div class="row"><code id="permalink"></code><button type="button" id="copyBtn">Copier</button></div>
+    <div class="small" id="serves"></div>
+  </div>
+  <div id="alerts"></div>
+  <div class="frise" aria-label="Frise des versions"><ol id="frise"></ol></div>
+
+<style>
+.reg{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.reg th{text-align:left;font-weight:600;font-size:13px;color:var(--mute);border-bottom:1px solid var(--ink);padding:8px}
+.reg td{border-bottom:1px solid var(--rule);padding:10px 8px;vertical-align:top}
+.reg td.v{font-family:"Libre Caslon Text",Georgia,serif;font-size:18px;white-space:nowrap}
+.reg time{white-space:nowrap}
+.pill{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;border:1px solid var(--rule);white-space:nowrap}
+.pill.vigueur{background:var(--teal);border-color:var(--teal);color:light-dark(#fff,#0d1416)}
+.pill.planifiee{border-color:var(--teal);color:var(--teal)}
+.pill.retenue{border-color:var(--teal);background:var(--tint);color:var(--teal);font-weight:600}
+.pill.abandonnee{text-decoration:line-through;color:var(--mute)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.acts button{min-height:36px;padding:0 10px;font-size:14px}
+section.sub{margin-top:40px}
+section.sub h3{font-size:22px;margin-bottom:6px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+</style>
+  <section class="sub">
+    <h3>Registre des versions</h3>
+    <table class="reg stack"><thead><tr><th>Version</th><th>État</th><th>Photo</th><th>Mise en ligne</th><th>Modifications</th><th>Actions</th></tr></thead><tbody id="reg"></tbody></table>
+  </section>
+
+<style>
+.page{margin-top:12px;border:1px solid var(--rule);border-radius:8px;padding:24px;max-width:760px;background:light-dark(#fff,#101719);box-shadow:0 1px 0 var(--rule)}
+.page h4{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;font-size:20px;margin:0 0 4px}
+.page table{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px}
+.page th,.page td{border-bottom:1px solid var(--rule);padding:6px;text-align:left;vertical-align:top}
+.page a{color:var(--teal)}
+.log{list-style:none;padding:0;margin:8px 0 0;font-size:14px}
+.log li{padding:6px 0;border-bottom:1px solid var(--rule)}
+</style>
+  <section class="sub">
+    <h3>Page « Historique des versions » générée</h3>
+    <p class="small">Ajoutée automatiquement à la fin de la fiche le jour de sa mise en ligne. Personne ne la rédige.</p>
+    <div class="page" id="histPage"></div>
+  </section>
+
+  <section class="sub">
+    <h3>Journal des actions</h3>
+    <ul class="log" id="log"></ul>
+  </section>
+</main>
+</div>
+
+<style>
+dialog{border:1px solid var(--rule);border-radius:10px;padding:0;width:min(560px,94vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(10,20,22,.45)}
+dialog form{padding:24px;display:grid;gap:14px}
+dialog h3{font-size:24px}
+dialog label{font-size:14px;font-weight:500;display:grid;gap:4px}
+.radios{display:grid;gap:8px}
+.radios label{display:flex;gap:10px;align-items:start;font-weight:400}
+.radios input{width:auto;margin-top:5px}
+.btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.err{color:var(--warn);font-size:14px;min-height:1em;margin:0}
+</style>
+<dialog id="dlg"><form id="dform" method="dialog"></form></dialog>
+
+<script>
+{
+const BASE='https://fiches.exemple.fr/suivi-prevention/';
+const KEY='fiches-versions-maquette-v2';
+const CALC=12,MEP=20;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const p2=n=>String(n).padStart(2,'0');
+const fr=d=>{if(!d)return'—';const[y,m,j]=d.split('-');return`${j}/${m}/${y}`};
+const frc=d=>{if(!d)return'—';const[,m,j]=d.split('-');return`${j}/${m}`};
+const ym=d=>d.slice(0,7);
+const addM=(p,n)=>{let[y,m]=p.split('-').map(Number);m+=n;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return`${y}-${p2(m)}`};
+const dayOf=(p,j)=>`${p}-${p2(j)}`;
+const lastPrev=p=>{const[y,m]=p.split('-').map(Number);const d=new Date(Date.UTC(y,m-1,0));return`${d.getUTCFullYear()}-${p2(d.getUTCMonth()+1)}-${p2(d.getUTCDate())}`};
+const photoL=p=>{if(!p)return'—';const[y,m]=p.split('-').map(Number);return`${MOIS.at(m-1)} ${y}`};
+const LIB={vigueur:'En vigueur',retenue:'Retenue',planifiee:'Planifiée',archivee:'Archivée',abandonnee:'Abandonnée'};
+const V=(v,etat,photo,mep,resume,type='algo')=>({v,etat,photo,mep,resume,type});
+const seed=()=>({today:'2026-12-11',sel:'MRC',log:[],ind:[
+ {code:'DIA',nom:'Dépistage du diabète',versions:[V('1.0','archivee','2026-04','2026-04-22','Version initiale'),V('1.1','archivee','2026-06','2026-06-19','Ajout de codes d\'actes de biologie'),V('1.2','archivee','2026-09','2026-09-21','Précision du critère d\'exclusion ALD diabète'),V('1.3','vigueur','2026-11','2026-11-20','Intégration des délivrances en pharmacie hospitalière'),V('1.4','planifiee','2027-02',null,'Nouveaux codes de glycémie à jeun')]},
+ {code:'HBA',nom:'Suivi biologique du diabète (HbA1c)',versions:[V('1.0','archivee','2026-04','2026-04-22','Version initiale'),V('1.1','archivee','2026-07','2026-07-20','Correction de la période d\'observation'),V('1.2','archivee','2026-10','2026-10-20','Ajout des sources PMSI'),V('1.3','vigueur','2026-11','2026-11-20','Nouveaux codes NABM'),V('1.4','planifiee','2027-01',null,'Exclusion des séjours de moins de 24 h')]},
+ {code:'MRC',nom:'Dépistage de la maladie rénale chronique',versions:[V('1.0','archivee','2026-04','2026-04-22','Version initiale'),V('1.1','archivee','2026-06','2026-06-19','Ajout du rapport albuminurie/créatininurie'),V('1.2','archivee','2026-08','2026-08-20','Correction du calcul d\'âge'),V('1.3','archivee','2026-10','2026-10-20','Intégration des ALD hypertension'),V('1.4','vigueur','2026-11','2026-11-20','Nouveaux codes de créatininémie'),V('1.5','planifiee','2026-12',null,'Nouveaux codes d\'actes (évolution A)'),V('1.6','planifiee','2027-04',null,'Nouveau critère d\'exclusion dialyse (évolution B)')]},
+ {code:'DOC',nom:'Dépistage du cancer colorectal',versions:[V('1.0','archivee','2026-09','2026-09-21','Version initiale'),V('1.1','archivee','2026-10','2026-10-20','Exclusion des coloscopies récentes'),V('1.2','vigueur','2026-11','2026-11-20','Intégration des tests commandés en ligne')]}
+]});
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.ind)S=seed();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const cur=()=>S.ind.find(i=>i.code===S.sel)||S.ind[0];
+const vig=i=>i.versions.find(v=>v.etat==='vigueur');
+const byPhoto=(a,b)=>(a.photo||'').localeCompare(b.photo||'')||cmpV(a.v,b.v);
+const pending=i=>i.versions.filter(v=>v.etat==='planifiee'||v.etat==='retenue').sort(byPhoto);
+const cmpV=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let k=0;k<3;k++){const d=(x[k]||0)-(y[k]||0);if(d)return d}return 0};
+const fname=(c,v)=>`Fiche ${c} - V${v}.pdf`;
+const log=t=>{S.log.unshift({at:S.today,t});S.log=S.log.slice(0,40)};
+const nextPhoto=()=>Number(S.today.slice(8))<CALC?ym(S.today):addM(ym(S.today),1);
+const needsConfirm=v=>v.etat==='planifiee'&&S.today>=dayOf(v.photo,CALC);
+
+function tick(){for(const i of S.ind){for(const v of i.versions.filter(x=>x.etat==='retenue'&&x.mep<=S.today).sort((a,b)=>a.mep.localeCompare(b.mep))){const g=vig(i);if(g)g.etat='archivee';v.etat='vigueur';log(`${i.code} v${v.v} en vigueur le ${fr(v.mep)} (photo de ${photoL(v.photo)}) : bascule automatique du lien permanent`)}}}
+
+function renderCal(){const p=ym(S.today),d=Number(S.today.slice(8));
+ $('calTitle').textContent=`Photo de ${photoL(p)}`;
+ const steps=[['Soins couverts',`jusqu'au ${frc(lastPrev(p))}`,0],['Calcul lancé',`vers le ${frc(dayOf(p,CALC))} : évolutions intégrées connues`,CALC],['Traitements',`environ 5 jours, plus une marge`,CALC+1],['Mise en ligne',`vers le ${frc(dayOf(p,MEP))} : bascule des fiches`,MEP]];
+ $('cal').innerHTML=steps.map((s,k)=>{const nx=steps[k+1];const st=d>=s[2]&&(!nx||d<nx[2])?'now':d>=s[2]?'done':'';return`<li class="${st}"><b>${esc(s[0])}</b><span>${esc(s[1])}</span></li>`}).join('');}
+
+function render(){
+ tick();save();renderCal();
+ $('today').value=S.today;
+ const i=cur();
+ $('indList').innerHTML=S.ind.map(x=>{const g=vig(x),p=pending(x)[0],l=pending(x).some(needsConfirm);return`<button type="button" class="ind" data-c="${esc(x.code)}" aria-current="${x.code===i.code}"><b>${esc(x.code)}</b> · v${esc(g?g.v:'—')}<span>${esc(x.nom)}</span><span>${l?`<span class="flag">Intégration à confirmer</span>`:p?(p.etat==='retenue'?`v${esc(p.v)} retenue, en ligne le ${fr(p.mep)}`:`Prochaine : v${esc(p.v)}, photo de ${photoL(p.photo)}`):'Aucune version planifiée'}</span></button>`}).join('');
+ const up=S.ind.flatMap(x=>pending(x).map(v=>({c:x.code,...v}))).sort((a,b)=>(a.mep||dayOf(a.photo,MEP)).localeCompare(b.mep||dayOf(b.photo,MEP)));
+ $('upcoming').innerHTML=up.length?up.map(u=>`<li><time>${u.etat==='retenue'?fr(u.mep):'~'+fr(dayOf(u.photo,MEP))}</time><span>${esc(u.c)} v${esc(u.v)} · ${u.etat==='retenue'?'retenue':needsConfirm(u)?'<span style="color:var(--warn);font-weight:600">à confirmer</span>':'planifiée'}</span></li>`).join(''):'<li><span class="small">Aucune</span></li>';
+ const g=vig(i);
+ $('indName').textContent=`${i.code} · ${i.nom}`;
+ $('indCur').textContent=g?`Version en vigueur : v${g.v}, en ligne depuis le ${fr(g.mep)}${g.photo?` (photo de ${photoL(g.photo)})`:''}`:'Aucune version en vigueur';
+ $('permalink').textContent=BASE+i.code;
+ $('serves').textContent=g?`Sert actuellement : ${fname(i.code,g.v)}`:'';
+ $('alerts').innerHTML=pending(i).filter(needsConfirm).map(v=>`<div class="alert"><b>v${esc(v.v)}</b> : le calcul de la photo de ${photoL(v.photo)} a été lancé vers le ${fr(dayOf(v.photo,CALC))}. Confirmez que l'évolution y est intégrée, ou reportez-la à la photo suivante. Le lien permanent sert toujours la v${esc(g?g.v:'')}.</div>`).join('');
+ const vs=[...i.versions].filter(v=>v.etat!=='abandonnee').sort(byPhoto);
+ $('frise').innerHTML=vs.map(v=>`<li class="${v.etat}"><span class="dot"></span><b>v${esc(v.v)}</b><span class="st">${LIB[v.etat]}</span><time>${v.mep?(v.etat==='retenue'?'en ligne le ':'')+fr(v.mep):'photo de '+photoL(v.photo)}</time></li>`).join('');
+ const first=pending(i)[0];
+ $('reg').innerHTML=[...i.versions].sort((a,b)=>cmpV(b.v,a.v)).map(v=>{let a='';
+  if(v.etat==='planifiee'){a=`<div class="acts">${v===first?`<button type="button" class="pri" data-a="confirm" data-v="${esc(v.v)}">Confirmer l'intégration</button>`:''}<button type="button" data-a="next" data-v="${esc(v.v)}">Photo suivante</button><button type="button" data-a="drop" data-v="${esc(v.v)}">Abandonner</button></div>${v!==first?`<span class="small">Après la v${esc(first.v)}</span>`:''}`}
+  else if(v.etat==='retenue')a=`<div class="acts"><button type="button" data-a="mep" data-v="${esc(v.v)}">Décaler la mise en ligne</button><button type="button" data-a="unhold" data-v="${esc(v.v)}">Non intégrée</button></div>`;
+  else if(v.etat!=='abandonnee')a=`<a href="${esc(BASE+i.code+'/v'+v.v)}" class="small" style="color:var(--teal)">/${esc(i.code)}/v${esc(v.v)}</a>`;
+  const mep=v.mep?(v.etat==='retenue'?'prévue le ':'')+fr(v.mep):`vers le ${fr(dayOf(v.photo,MEP))}`;
+  return`<tr><td class="v">v${esc(v.v)}</td><td><span class="pill ${v.etat}">${LIB[v.etat]}</span></td><td>${v.photo?esc(photoL(v.photo)):'—'}</td><td><time>${esc(mep)}</time></td><td>${esc(v.resume)}${v.type==='redac'?' <span class="small">(correction rédactionnelle)</span>':''}</td><td>${a}</td></tr>`}).join('');
+ const h=i.versions.filter(v=>v.etat==='vigueur'||v.etat==='archivee').sort((a,b)=>cmpV(b.v,a.v));
+ $('histPage').innerHTML=g?`<div class="small">${esc(fname(i.code,g.v))} · dernière page</div><h4>Historique des versions</h4><table><thead><tr><th>Version</th><th>Première photo</th><th>En ligne depuis</th><th>Modifications</th><th>Fiche</th></tr></thead><tbody>${h.map(v=>`<tr><td>v${esc(v.v)}</td><td>${v.photo?`${esc(photoL(v.photo))}<br><span class="small">soins jusqu'au ${fr(lastPrev(v.photo))}</span>`:'—'}</td><td>${fr(v.mep)}</td><td>${esc(v.resume)}</td><td><a href="${esc(BASE+i.code+'/v'+v.v)}">Télécharger</a></td></tr>`).join('')}</tbody></table><p class="small" style="margin:12px 0 0">Historique complet et à jour : ${esc(BASE+i.code)}/historique</p>`:'<p class="small">Aucune version en vigueur.</p>';
+ $('log').innerHTML=S.log.length?S.log.map(l=>`<li><span class="small">${fr(l.at)}</span> · ${esc(l.t)}</li>`).join(''):'<li class="small">Aucune action pour l\'instant.</li>';
+}
+
+const dlg=$('dlg'),df=$('dform');
+function open(html,onOk){df.innerHTML=html;df.onsubmit=e=>{e.preventDefault();const r=onOk(new FormData(df));if(r){df.querySelector('.err').textContent=r;return}dlg.close();save();render()};df.querySelector('[data-x]').onclick=()=>dlg.close();dlg.showModal()}
+const foot='<p class="err"></p><div class="btns"><button type="button" data-x>Annuler</button><button class="pri" type="submit">Valider</button></div>';
+
+function plan(){const i=cur();const all=i.versions.map(v=>v.v).sort(cmpV),last=all.at(-1).split('.').map(Number);const next=`${last[0]}.${(last[1]||0)+1}`;const g=vig(i);const fix=g?`${g.v.split('.').slice(0,2).join('.')}.${(Number(g.v.split('.')[2])||0)+1}`:'';
+ open(`<h3>Planifier une version · ${esc(i.code)}</h3>
+ <div class="radios"><label><input type="radio" name="type" value="algo" checked> <span><b>Évolution d'algorithme</b><br><span class="small">Rattachée à une photo ; bascule à sa mise en ligne.</span></span></label>
+ <label><input type="radio" name="type" value="redac"> <span><b>Correction rédactionnelle</b><br><span class="small">Sans effet sur le calcul. Publiée immédiatement, en v${esc(fix)}.</span></span></label></div>
+ <label>Numéro de version<input name="v" value="${esc(next)}" required></label>
+ <label>Photo visée<input type="month" name="photo" value="${esc(nextPhoto())}" required><span class="small">Soins jusqu'à la fin du mois précédent, calcul vers le 12, mise en ligne vers le 20.</span></label>
+ <label>Modifications apportées<textarea name="resume" rows="3" required placeholder="Ex. : ajout de nouveaux codes NABM"></textarea></label>
+ <label>Fiche PDF<input type="file" name="f" accept="application/pdf"></label>${foot}`,fd=>{
+  const type=fd.get('type'),resume=String(fd.get('resume')).trim();let v=String(fd.get('v')||'').trim().replace(/^v/i,''),photo=fd.get('photo');
+  if(type==='redac')v=fix;
+  if(type==='redac'&&!g)return'Aucune version en vigueur à corriger.';
+  if(!/^\d+\.\d+(\.\d+)?$/.test(v))return'Numéro attendu au format 1.5 ou 1.5.1.';
+  if(i.versions.some(x=>x.v===v))return`La v${v} existe déjà.`;
+  if(!resume)return'Décrivez les modifications.';
+  if(type==='redac'){g.etat='archivee';i.versions.push(V(v,'vigueur',g.photo,S.today,resume,'redac'));log(`${i.code} v${v} publiée (correction rédactionnelle)`);return}
+  if(!photo)return'Indiquez la photo visée.';
+  if(g&&cmpV(v,g.v)<=0)return`Le numéro doit être supérieur à la v${g.v} en vigueur.`;
+  if(dayOf(photo,CALC)<S.today)return`Le calcul de la photo de ${photoL(photo)} est déjà lancé : visez une photo suivante.`;
+  i.versions.push(V(v,'planifiee',photo,null,resume));log(`${i.code} v${v} planifiée pour la photo de ${photoL(photo)}`);
+ });
+ df.querySelectorAll('[name=type]').forEach(r=>r.onchange=()=>{const red=df.querySelector('[name=type]:checked').value==='redac';df.querySelector('[name=v]').disabled=red;const ph=df.querySelector('[name=photo]');ph.disabled=red;ph.required=!red});
+}
+
+function act(a,ver){const i=cur(),v=i.versions.find(x=>x.v===ver);if(!v)return;
+ if(a==='confirm')open(`<h3>Confirmer l'intégration · ${esc(i.code)} v${esc(v.v)}</h3>
+ <p class="small" style="margin:0">À faire vers le ${fr(dayOf(v.photo,CALC))}, au lancement du calcul de la photo de ${photoL(v.photo)}. Le lien permanent basculera seul le jour de la mise en ligne.</p>
+ <label>Date de mise en ligne prévue<input type="date" name="mep" value="${esc(dayOf(v.photo,MEP))}" required></label>
+ <div class="radios"><label><input type="checkbox" name="ok" required> <span>Les équipes qui lancent le calcul confirment que cette évolution est intégrée à la photo de ${photoL(v.photo)}.</span></label></div>${foot}`,fd=>{
+  const d=fd.get('mep');if(!d)return'Indiquez la date de mise en ligne.';
+  if(d<S.today)return'La date de mise en ligne ne peut pas être passée.';
+  if(ym(d)<v.photo)return`La mise en ligne ne peut pas précéder le mois de la photo.`;
+  v.etat='retenue';v.mep=d;log(`${i.code} v${v.v} retenue pour la photo de ${photoL(v.photo)}, mise en ligne prévue le ${fr(d)}`)});
+ if(a==='mep')open(`<h3>Décaler la mise en ligne · ${esc(i.code)} v${esc(v.v)}</h3><label>Nouvelle date de mise en ligne<input type="date" name="mep" value="${esc(v.mep)}" required></label>${foot}`,fd=>{const d=fd.get('mep');if(!d)return'Indiquez une date.';if(d<S.today)return'La date ne peut pas être passée.';log(`${i.code} v${v.v} : mise en ligne décalée du ${fr(v.mep)} au ${fr(d)}`);v.mep=d});
+ if(a==='unhold'){const p=addM(v.photo,1);v.etat='planifiee';v.mep=null;log(`${i.code} v${v.v} non intégrée à la photo de ${photoL(addM(p,-1))} : reportée à celle de ${photoL(p)}`);v.photo=p;save();render()}
+ if(a==='next'){const p=addM(v.photo,1);log(`${i.code} v${v.v} reportée de la photo de ${photoL(v.photo)} à celle de ${photoL(p)}`);v.photo=p;save();render()}
+ if(a==='drop')open(`<h3>Abandonner · ${esc(i.code)} v${esc(v.v)}</h3><p style="margin:0">La version reste au registre, marquée abandonnée. La version en vigueur n'est pas modifiée.</p>${foot}`,()=>{v.etat='abandonnee';log(`${i.code} v${v.v} abandonnée`)});
+}
+
+$('indList').onclick=e=>{const b=e.target.closest('[data-c]');if(b){S.sel=b.dataset.c;save();render()}};
+$('reg').onclick=e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a,b.dataset.v)};
+$('planBtn').onclick=plan;
+$('today').onchange=e=>{const t=e.target.value;if(!t)return;if(t<S.today){$('today').value=S.today;return}S.today=t;save();render()};
+$('reset').onclick=()=>{S=seed();save();render()};
+$('copyBtn').onclick=async()=>{const b=$('copyBtn');try{await navigator.clipboard.writeText($('permalink').textContent);b.textContent='Copié'}catch(e){b.textContent='Copie impossible'}setTimeout(()=>b.textContent='Copier',1500)};
+render();
+
+}
+</script>
+</body>
+</html>
