@@ -231,7 +231,7 @@ function tick(){for(const i of S.ind){for(const v of i.versions.filter(x=>x.etat
 
 function renderCal(){const p=ym(S.today),d=Number(S.today.slice(8)),md=Number(mepDay(p).slice(8));
  const pl=photoL(p);$('calTitle').textContent=`${d<CALC?'Prochaine photo':d<md?'Photo en cours de traitement':'Photo en ligne'} - ${pl.charAt(0).toUpperCase()+pl.slice(1)}`;
- const steps=[['Soins couverts',`jusqu'au ${frc(lastPrev(p))}`,0],['Calcul par la DSES',`vers le ${frc(dayOf(p,CALC))} : évolutions intégrées connues`,CALC],['Traitements (RAN + chargement)',`X jours`,CALC+1],['Mise en ligne',`MEP prévue : ${frc(mepDay(p))}`,md]];
+ const steps=[['Soins couverts',`jusqu'au ${frc(lastPrev(p))}`,0],['Calcul par la DSES',`vers le ${frc(dayOf(p,CALC))} : évolutions intégrées connues`,CALC],['Traitements (RAN + chargement)',`environ 6 jours`,CALC+1],['Mise en ligne',`MEP prévue : ${frc(mepDay(p))}`,md]];
  $('cal').innerHTML=steps.map((s,k)=>{const nx=steps[k+1];const st=d>=s[2]&&(!nx||d<nx[2])?'now':d>=s[2]?'done':'';return`<li class="${st}"><b>${esc(s[0])}</b><span>${esc(s[1])}</span></li>`}).join('');}
 
 function render(){
